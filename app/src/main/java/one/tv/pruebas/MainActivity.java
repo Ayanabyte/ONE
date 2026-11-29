@@ -27,6 +27,12 @@ public class MainActivity extends Activity {
     }
     FrameLayout screen;
     TextView status;
+    TextView portalHint;
+    final Runnable hideHint = () -> portalHint.setVisibility(View.GONE);
+    void dismissHint() {
+        portalHint.removeCallbacks(hideHint);
+        hideHint.run();
+    }
     TvView tv;
     WebView web;
     String design;
@@ -47,12 +53,25 @@ public class MainActivity extends Activity {
         status.setTextColor(-1); status.setBackgroundColor(0xd0202228);
         status.setPadding(24,12,24,12); status.setTextSize(18);
         screen.addView(tv); screen.addView(status,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START));
+        portalHint = new TextView(this);
+        portalHint.setText("●  LOVEStv   ·   Pulsa el botón azul");
+        portalHint.setTextColor(0xffffffff);
+        portalHint.setTextSize(16);
+        portalHint.setBackgroundColor(0xee123d70);
+        portalHint.setPadding(24,12,24,12);
+        portalHint.setVisibility(View.GONE);
+        screen.addView(portalHint,new FrameLayout.LayoutParams(-2,-2,Gravity.END|Gravity.CENTER_VERTICAL));
         setContentView(screen);
         hide = () -> status.setVisibility(View.GONE);
         tv.setCallback(new TvView.TvInputCallback() {
-            @Override public void onVideoAvailable(String input) { if(web==null && !channels.isEmpty()) report(label()+"   ·   Azul: LOVEStv",true); }
-            @Override public void onVideoUnavailable(String input,int reason) { if(web==null) report("TDT · Vídeo no disponible ("+reason+")",false); }
-            @Override public void onConnectionFailed(String input) { report("TDT · Falló la conexión al sintonizador",false); }
+            @Override public void onVideoAvailable(String input) { if(web==null && !channels.isEmpty()) {
+                report(label(),true);
+                portalHint.removeCallbacks(hideHint);
+                portalHint.setVisibility(View.VISIBLE);
+                portalHint.postDelayed(hideHint,8000);
+            } }
+            @Override public void onVideoUnavailable(String input,int reason) { dismissHint(); if(web==null) report("TDT · Vídeo no disponible ("+reason+")",false); }
+            @Override public void onConnectionFailed(String input) { dismissHint(); report("TDT · Falló la conexión al sintonizador",false); }
         });
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(getAssets().open("design41.js"),"UTF-8"))) {
             StringBuilder b = new StringBuilder(); String line;
@@ -90,15 +109,31 @@ public class MainActivity extends Activity {
     String label(){Channel c=channels.get(index); return c.number+" · "+c.name;}
     void tune(){
         Channel c=channels.get(index);
+        dismissHint();
         report("Sintonizando "+label(),false);
         tv.tune(c.input,TvContract.buildChannelUri(c.id));
     }
     void openPortal(){
+        dismissHint();
         WebView w=new WebView(this); web=w;
         w.setBackgroundColor(0); w.getSettings().setJavaScriptEnabled(true);
         w.getSettings().setDomStorageEnabled(true);
         w.getSettings().setAllowFileAccess(false); w.getSettings().setAllowContentAccess(false);
-        screen.addView(w,1,new FrameLayout.LayoutParams(-1,-1));
+        // The broadcast portal uses a 1280 x 720 CSS canvas. Lay it out at
+        // one physical pixel per CSS pixel before fitting it to the TV surface.
+        w.getSettings().setUseWideViewPort(true);
+        w.getSettings().setLoadWithOverviewMode(false);
+        w.getSettings().setTextZoom(100);
+        w.setInitialScale(100);
+        w.setPivotX(0); w.setPivotY(0);
+        screen.addView(w,1,new FrameLayout.LayoutParams(1280,720,Gravity.TOP|Gravity.LEFT));
+        View.OnLayoutChangeListener fit = (v,l,t,r,b,ol,ot,or_,ob) -> fitPortal(w);
+        screen.addOnLayoutChangeListener(fit);
+        w.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            public void onViewAttachedToWindow(View v) {}
+            public void onViewDetachedFromWindow(View v) { screen.removeOnLayoutChangeListener(fit); }
+        });
+        fitPortal(w);
         w.setWebViewClient(new WebViewClient(){
             boolean failed;
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){ failed=false; }
@@ -115,6 +150,14 @@ public class MainActivity extends Activity {
             }
         });
         w.requestFocus(); report("Abriendo LOVEStv…",false); w.loadUrl(PORTAL);
+    }
+    void fitPortal(WebView w) {
+        int width=screen.getWidth(), height=screen.getHeight();
+        if(width<=0 || height<=0) return;
+        float scale=Math.min(width/1280f,height/720f);
+        w.setScaleX(scale); w.setScaleY(scale);
+        w.setTranslationX((width-1280*scale)/2);
+        w.setTranslationY((height-720*scale)/2);
     }
     void closePortal(){
         WebView w=web; web=null; screen.removeView(w); w.stopLoading(); w.destroy(); tv.requestFocus();
@@ -136,5 +179,5 @@ public class MainActivity extends Activity {
         }
         return super.dispatchKeyEvent(e);
     }
-    @Override public void onDestroy(){ if(web!=null)closePortal(); status.removeCallbacks(hide);tv.reset();super.onDestroy(); }
+    @Override public void onDestroy(){ dismissHint(); if(web!=null)closePortal(); status.removeCallbacks(hide);tv.reset();super.onDestroy(); }
 }
