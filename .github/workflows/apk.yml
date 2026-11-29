@@ -23,4 +23,5 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk ONE-Pruebas.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify ONE-Pruebas.apk
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump permissions ONE-Pruebas.apk | grep -Fx "uses-permission: name='android.permission.ACCESS_NETWORK_STATE'"
           gh release create "prueba-${GITHUB_SHA:0:7}" ONE-Pruebas.apk --target "$GITHUB_SHA" --title "ONE · Pruebas" --notes "APK para Android TV."
