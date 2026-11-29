@@ -4,6 +4,11 @@
     <uses-feature android:name="android.software.leanback" android:required="true"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
     <application android:label="ONE · Pruebas" android:icon="@drawable/icon" android:banner="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <uses-library android:name="com.tcl.hbbtv.HbbtvServer" android:required="false"/>
+        <uses-library android:name="com.tcl.tbrowser" android:required="false"/>
+        <uses-library android:name="com.tcl.tvmanager" android:required="false"/>
+        <uses-library android:name="com.tcl.os.system" android:required="false"/>
+        <uses-library android:name="com.tcl.deviceinfo" android:required="false"/>
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
